@@ -81,7 +81,10 @@ is at most that one line in `update.py`: take their version and put
 
 - `branding.env` - the name, bundle id, monogram and default provider. One place.
 - `rebrand.sh` - turns `app/build/Freefall.app` into your copy. Works on the
-  built bundle, so it never edits upstream files.
+  built bundle, so it never edits upstream files. It also clears `LSUIElement`
+  so the app shows in the Dock; `rename-strings.sh` switches the launch policy
+  to `.regular` for the same reason. The menu-bar icon stays either way, and
+  clicking the Dock icon opens the command box.
 - `rename-strings.sh` and `rename-strings.tsv` - the text rebrand. The script
   turns every `Freefall` a person reads into `SayLess`: the Swift sources and
   tests, the app's plist, the Python brain's messages and docstrings, the docs,

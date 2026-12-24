@@ -14,3 +14,8 @@ Freefall: %@	the NSLog prefix, so console logs stay greppable
 seeFreefall	the UserDefaults key behind "Let the model see Freefall"
 Freefall-Info.plist	the app's plist file name, used by the build and the docs
 re:Freefall\\?\.app/	the protocol's client name (Freefall.app/0.3), the same string in the app and its test
+"Freefall" FreefallApp	the bundle name the build produces; rebrand.sh renames it afterwards
+= Freefall ]	the bundle the build script special-cases by name
+Freefall Local Signing	the local code-signing identity; a new name would make macOS ask for permissions again
+Freefall-linux	upstream's release asset name, checked by the release script
+Freefall-windows	upstream's release asset name, checked by the release script

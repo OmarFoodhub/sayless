@@ -129,6 +129,20 @@ for path in sources:
         if not check_only:
             path.write_text(new, encoding="utf-8")
 
+# The Dock icon. Upstream ships a menu-bar-only app: LSUIElement in the plist
+# and .accessory at launch. This fork wants both, so the launch policy is
+# switched here, in the source the build compiles, and rebrand.sh clears
+# LSUIElement in the built bundle. Idempotent: a second run finds .regular.
+MAIN = root / "app/Sources/FreefallApp/main.swift"
+if MAIN.exists():
+    text = MAIN.read_text(encoding="utf-8")
+    new = text.replace("app.setActivationPolicy(.accessory)", "app.setActivationPolicy(.regular)")
+    if new != text:
+        if MAIN not in changed:
+            changed.append(MAIN)
+        if not check_only:
+            MAIN.write_text(new, encoding="utf-8")
+
 print(f"{len(changed)} file(s) {'would change' if check_only else 'changed'}")
 for path in changed:
     print("  ", path)

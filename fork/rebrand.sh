@@ -41,7 +41,13 @@ mv "$DST/Contents/MacOS/Freefall" "$DST/Contents/MacOS/$APP_NAME"
 /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_NAME" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$PLIST"
 
-# 3. Re-sign. Editing the bundle invalidates the build's signature and macOS
+# 3. A Dock icon as well as the menu-bar one. Upstream is a menu-bar-only app
+#    (LSUIElement); rename-strings.sh switches the launch policy, this clears
+#    the plist key so the Dock shows it too.
+/usr/libexec/PlistBuddy -c "Set :LSUIElement false" "$PLIST" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Add :LSUIElement bool false" "$PLIST"
+
+# 4. Re-sign. Editing the bundle invalidates the build's signature and macOS
 #    will refuse to launch it. Ad-hoc is enough for a copy you build yourself.
 codesign --force --options runtime \
   --entitlements app/Resources/Freefall.entitlements \
