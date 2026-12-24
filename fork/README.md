@@ -52,7 +52,10 @@ that one line in `update.py`: take their version and put `FEED_REPO` back.
 - `branding.env` - the name, bundle id, monogram and default provider. One place.
 - `rebrand.sh` - turns `app/build/Freefall.app` into your copy. Works on the
   built bundle, so it never edits upstream files.
-- `make_icon.swift` - draws the icon from the monogram, so the repo stays text.
+- `icon/app-icon-1024.png` - the app icon, used as is: `rebrand.sh` cuts every
+  size macOS wants out of it with `sips` and `iconutil`.
+- `make_icon.swift` - fallback icon, drawn from the monogram in `branding.env`,
+  used only if the PNG above is missing.
 - `defaults.sh` - writes your defaults for your bundle id.
 - `verify.sh` - the app's own `--self-test`: onboarding to the Demo model and a
   dry run, in a throwaway settings suite, with no permission asked.
