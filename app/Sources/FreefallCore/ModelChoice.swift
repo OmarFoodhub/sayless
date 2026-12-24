@@ -77,6 +77,12 @@ public enum ModelChoice {
     static let visionHints = ["qwen3-vl", "qwen2.5vl", "qwen3.5", "holo", "llava", "llama3.2-vision", "minicpm-v",
                               "moondream", "gemma3", "granite3.2-vision", "mistral-small3", "-vl", "vision"]
 
+    /// Whether a pulled Ollama name looks like a model that takes images.
+    public static func isVisionModel(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return visionHints.contains { lower.contains($0) }
+    }
+
     /// A pulled Ollama model that can see the screen: the Local default when
     /// it is pulled, else the first that looks like a vision model.
     public static func visionModel(_ pulled: [String]) -> String? {
@@ -102,6 +108,10 @@ public enum ModelChoice {
     /// sent (AppState.connect waits for that consent).
     public static func firstWorking(keySaved: (String) -> Bool, chatgpt: ChatGPTPlan.SignIn,
                                     ollamaModels: [String], picks: ModelPicks = .shared) -> (provider: String, model: String) {
+        // This fork starts on Ollama on this Mac as soon as a vision model is
+        // pulled there: no key, no rate limit. Everything below is upstream's
+        // rule, unchanged, for the case where nothing local can see the screen.
+        if let vision = visionModel(ollamaModels) { return ("Local", vision) }
         let keyed = keyedProviders
         let measured = picks.measuredSafeOrder(vendors: keyed.map(\.vendor))
         for vendor in measured {
@@ -114,7 +124,6 @@ public enum ModelChoice {
             let model = preselectedModel(provider: p.name, picks: picks)
             if let account = p.keyAccount, keySaved(account), !picks.unsafe(model) { return (p.name, model) }
         }
-        if let vision = visionModel(ollamaModels) { return ("Local", vision) }
         return ("Demo", BrainLaunch.provider(named: "Demo").defaultModel)
     }
 
