@@ -6,6 +6,8 @@ from __future__ import annotations
 from typing import AsyncIterator, Sequence
 from urllib.parse import urlsplit
 
+import httpx
+
 from ..commands import model_space
 from ..config import _is_loopback
 from ..redact import redact_provider_text
@@ -94,30 +96,47 @@ class OpenAICompatibleProvider:
         if not self.base_url:
             raise ProviderError(f"no base URL for {self.vendor}")
         self.timing = StreamTiming()
-        async for ev in sse_json(
-            f"{self.base_url}/chat/completions",
-            headers=self.headers(),
-            payload=self.payload(messages, images, max_tokens),
-            timing=self.timing,
-            base_url=self.base_url,
-            model_spec=self.name,
-        ):
-            if "error" in ev:
-                err = ev["error"]
-                msg = err.get("message", "") if isinstance(err, dict) else str(err)
-                raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
-            for choice in ev.get("choices") or []:
-                text = (choice.get("delta") or {}).get("content")
-                if text:
-                    self.timing.mark_token()
-                    yield text
-                if choice.get("finish_reason") == "length":
-                    self.timing.truncated = True
-            usage = ev.get("usage")
-            if usage:
-                self.timing.input_tokens = usage.get("prompt_tokens")
-                self.timing.output_tokens = usage.get("completion_tokens")
+        try:
+            async for ev in sse_json(
+                f"{self.base_url}/chat/completions",
+                headers=self.headers(),
+                payload=self.payload(messages, images, max_tokens),
+                timing=self.timing,
+                base_url=self.base_url,
+                model_spec=self.name,
+            ):
+                if "error" in ev:
+                    err = ev["error"]
+                    msg = err.get("message", "") if isinstance(err, dict) else str(err)
+                    raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
+                for choice in ev.get("choices") or []:
+                    text = (choice.get("delta") or {}).get("content")
+                    if text:
+                        self.timing.mark_token()
+                        yield text
+                    if choice.get("finish_reason") == "length":
+                        self.timing.truncated = True
+                usage = ev.get("usage")
+                if usage:
+                    self.timing.input_tokens = usage.get("prompt_tokens")
+                    self.timing.output_tokens = usage.get("completion_tokens")
+        except httpx.HTTPError as exc:
+            # A local server that is not up: name the fix, not the socket.
+            if is_ollama(self.vendor, self.base_url):
+                raise ProviderError(ollama_down(self.base_url, self.model)) from exc
+            raise
         self.timing.mark_done()
+
+
+def ollama_down(base_url: str, model: str) -> str:
+    """What to say when Ollama is not answering: the two commands that fix it,
+    and no raw connection error. Ollama is the user's own server: SayLess never
+    starts it, so this is the one thing that must be explained plainly."""
+    return (
+        f"Ollama is not answering at {base_url}. The local model runs on Ollama, "
+        "which is not running yet. Install it from ollama.com/download, then in Terminal run: "
+        f"ollama pull {model}"
+    )
 
 
 def is_ollama(vendor: str, base_url: str) -> bool:
