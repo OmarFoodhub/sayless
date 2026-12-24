@@ -41,6 +41,27 @@ open "app/build/SayLess.app"
 3.11 or newer. It writes its Python brain into `.venv/` inside the folder and a
 pointer to it in `~/Library/Application Support/Freefall/brain.json`.
 
+## Running on a local model
+
+This copy starts on a model on this Mac when one is there: no key, no rate
+limit, nothing sent to a company. The model server is Ollama, which SayLess
+never starts itself, so set it up once:
+
+- Install Ollama from <https://ollama.com/download>.
+- In Terminal: `ollama pull qwen3-vl:8b`
+
+With that pulled, Settings > Models shows Local and `qwen3-vl:8b`, and the
+brain starts on it. If Ollama is not answering, Settings > Models says so and
+names those same two commands instead of showing a connection error, and the
+brain's own error says the same thing.
+
+`qwen3-vl:8b` is the vision model, which is what a screen agent needs. A text
+model such as `qwen3:8b` cannot see the screen, so it is never picked for you:
+pull it if you like, but pick `qwen3-vl:8b` for SayLess.
+
+Every hosted provider is still there and still selectable in Settings > Models;
+choosing one makes this copy behave exactly like upstream.
+
 ## Keeping up with their releases
 
 ```sh
