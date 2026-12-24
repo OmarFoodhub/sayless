@@ -1,3 +1,8 @@
+> **SayLess** is a personal fork of [Freefall](https://github.com/walidboulanouar/freefall) by
+> [walidboulanouar](https://github.com/walidboulanouar), used under the MIT licence. All credit for
+> Freefall goes to its authors: this fork changes the app's name, icon, default provider and update
+> feed, and nothing else. What changed, and how it stays in sync, is in [fork/README.md](fork/README.md).
+
 <h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/freefall-logo-dark.png">
