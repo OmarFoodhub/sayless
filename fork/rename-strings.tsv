@@ -12,3 +12,5 @@ Logs/Freefall	brain.log lives there
 Support/Freefall	the brain pointer and history live there
 Freefall: %@	the NSLog prefix, so console logs stay greppable
 seeFreefall	the UserDefaults key behind "Let the model see Freefall"
+Freefall-Info.plist	the app's plist file name, used by the build and the docs
+re:Freefall\\?\.app/	the protocol's client name (Freefall.app/0.3), the same string in the app and its test

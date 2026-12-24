@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rename what a person reads from Freefall to SayLess, in the app only.
+# Rename what a person reads from Freefall to SayLess, everywhere it is read.
 #
 # It edits the working tree, not the merge: upstream's files arrive untouched
 # and this runs over them afterwards, so their releases keep merging cleanly.
@@ -8,11 +8,17 @@
 #   sh fork/rename-strings.sh          rename (safe to run again)
 #   sh fork/rename-strings.sh --check  report what is left, change nothing
 #
-# The rule is the word Freefall, in Swift sources and in the app's plist. What
-# must not change is listed in fork/rename-strings.tsv: the keychain service,
-# the bundle and Application Support paths, the log path, the UserDefaults key
-# and the code references. Renaming any of those breaks saved keys, updates or
-# logs.
+# The rule is the word Freefall, in every text file a person can read: the
+# Swift sources and tests, the app's plist, the Python brain's messages and
+# docstrings, the docs, the scripts and the other clients. What must not change
+# is listed in fork/rename-strings.tsv: the keychain service, the bundle and
+# Application Support paths, the log path, the UserDefaults key, the module and
+# product names and the code references. Renaming any of those breaks saved
+# keys, updates, logs or the build.
+#
+# Left alone on purpose: LICENSE (upstream's copyright line has to survive),
+# fork/ (this fork's own notes, which talk about upstream by name) and
+# anything binary.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -35,12 +41,27 @@ WORD = re.compile(r"\bFreefall\b")
 PLIST = root / "app/Resources/Freefall-Info.plist"
 TOKEN = "KEEPTHESEBYTES"  # stands in for the bundle's executable name
 
+# Every text file a person can read. Binary files are skipped by content, not
+# by name, so a new asset type never gets mangled.
+SKIP_DIRS = {".git", "fork", "homebrew", "node_modules", ".venv", "__pycache__", ".pytest_cache",
+             "dist", "build"}
+SKIP_FILES = {"LICENSE"}
+TEXT_SUFFIXES = {
+    ".swift", ".py", ".md", ".sh", ".html", ".json", ".toml", ".yml", ".yaml", ".rs",
+    ".plist", ".txt", ".ps1", ".cmd", ".css", ".js", ".mjs", ".ts", ".tsx", ".cfg", ".ini",
+    ".strings", ".entitlements", ".env", ".example", ".wxs", ".wxi", ".desktop", ".xml",
+    ".conf", ".service", ".spec", ".rb",
+}
+TEXT_NAMES = {"Makefile", "Dockerfile", "Procfile", ".env.example", "AppRun"}
+
+
 def overlaps(text, start, end):
     for pat, why in protect:
         for m in pat.finditer(text):
             if m.start() < end and start < m.end():
                 return why
     return None
+
 
 def rename(text, pattern):
     out, last, skipped = [], 0, []
@@ -54,6 +75,7 @@ def rename(text, pattern):
         last = m.end()
     out.append(text[last:])
     return "".join(out), skipped
+
 
 def shield_executable(text):
     """The value of CFBundleExecutable has to stay Freefall: it names the binary
@@ -71,33 +93,49 @@ def shield_executable(text):
         out.append(line)
     return "".join(out)
 
-sources = sorted(root.glob("app/Sources/**/*.swift")) + sorted(root.glob("app/Tests/**/*.swift"))
+
+def text_files():
+    found = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        parts = set(path.relative_to(root).parts[:-1])
+        if parts & SKIP_DIRS or path.name in SKIP_FILES:
+            continue
+        if path.suffix.lower() not in TEXT_SUFFIXES and path.name not in TEXT_NAMES:
+            continue
+        try:
+            if b"\0" in path.read_bytes()[:4096]:
+                continue  # binary that happens to have a text suffix
+        except OSError:
+            continue
+        found.append(path)
+    return found
+
+
+sources = text_files()
 changed = []
 
 for path in sources:
-    text = path.read_text()
-    new, _ = rename(text, WORD)
+    text = path.read_text(encoding="utf-8", errors="strict")
+    if path == PLIST:
+        shielded = shield_executable(text)
+        new, _ = rename(shielded, re.compile("Freefall"))
+        new = new.replace(TOKEN, "Freefall")
+    else:
+        new, _ = rename(text, WORD)
     if new != text:
         changed.append(path)
         if not check_only:
-            path.write_text(new)
-
-if PLIST.exists():
-    text = PLIST.read_text()
-    shielded = shield_executable(text)
-    new, _ = rename(shielded, re.compile("Freefall"))
-    if new != shielded:
-        changed.append(PLIST)
-        if not check_only:
-            PLIST.write_text(new.replace(TOKEN, "Freefall"))
+            path.write_text(new, encoding="utf-8")
 
 print(f"{len(changed)} file(s) {'would change' if check_only else 'changed'}")
 for path in changed:
     print("  ", path)
 
 left = []
-for path in sources + ([PLIST] if PLIST.exists() else []):
-    text = path.read_text()
+for path in sources:
+    text = path.read_text(encoding="utf-8", errors="strict")
     if path == PLIST:
         text = shield_executable(text)
     for i, line in enumerate(text.splitlines(), 1):

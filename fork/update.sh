@@ -13,6 +13,9 @@ UPSTREAM=https://github.com/walidboulanouar/freefall
 
 git remote add upstream "$UPSTREAM" 2>/dev/null || git remote set-url upstream "$UPSTREAM"
 git fetch upstream --tags
+# Undo the last run's rename first: it is a working-tree edit, and a merge
+# will not touch files that are modified. rename-strings.sh redoes it below.
+git checkout -- .
 git merge --no-edit "$TARGET"
 sh fork/rename-strings.sh
 make app

@@ -69,9 +69,13 @@ sh fork/update.sh           # latest upstream main
 sh fork/update.sh v0.3.2    # a named release tag
 ```
 
-That fetches upstream, merges it, rebuilds, rebrands and runs the self-test. A
-merge conflict means they touched something you changed, which here is at most
-that one line in `update.py`: take their version and put `FEED_REPO` back.
+That undoes the last rename, fetches upstream, merges it, redoes the rename,
+rebuilds, rebrands and runs the self-test. The rename is a working-tree edit
+that touches a few hundred files, so `git status` looks busy after it runs:
+that is expected, and it is why a plain `git pull` needs `git checkout -- .`
+first. A merge conflict means they touched something you changed, which here
+is at most that one line in `update.py`: take their version and put
+`FEED_REPO` back.
 
 ## The files
 
@@ -79,9 +83,11 @@ that one line in `update.py`: take their version and put `FEED_REPO` back.
 - `rebrand.sh` - turns `app/build/Freefall.app` into your copy. Works on the
   built bundle, so it never edits upstream files.
 - `rename-strings.sh` and `rename-strings.tsv` - the text rebrand. The script
-  turns every `Freefall` a person reads into `SayLess` in the Swift sources and
-  in the app's plist; the tsv lists what must not change and why. Safe to run
-  again, and it reports anything it could not rename after a merge.
+  turns every `Freefall` a person reads into `SayLess`: the Swift sources and
+  tests, the app's plist, the Python brain's messages and docstrings, the docs,
+  the scripts and the other clients. The tsv lists what must not change and
+  why. Safe to run again, and it reports anything it could not rename after a
+  merge.
 - `icon/app-icon-1024.png` - the app icon, used as is: `rebrand.sh` cuts every
   size macOS wants out of it with `sips` and `iconutil`.
 - `make_icon.swift` - fallback icon, drawn from the monogram in `branding.env`,
