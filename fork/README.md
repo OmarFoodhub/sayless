@@ -1,5 +1,18 @@
 # This is your copy of Freefall
 
+## Quickstart
+
+```sh
+git clone https://github.com/OmarFoodhub/sayless
+cd sayless && sh fork/install.sh
+ollama pull qwen3-vl:8b
+```
+
+That is the whole install. The script checks what the Mac needs, renames what a
+person reads, builds, signs, self-tests and opens the app; the third line gives
+it a local model, so there is no key and no rate limit. Nothing below is needed
+for a first run.
+
 Freefall is MIT licensed: this fork keeps their copyright line in `LICENSE` and
 adds nothing else to it. Everything here is built from upstream
 `walidboulanouar/freefall` plus the thin layer below.
@@ -23,23 +36,25 @@ and `~/Library/Logs/Freefall`, the `.app` names the updater and installer use,
 the `Freefall.dmg` the two on-device-speech messages mention, and the code
 references (`Freefall.version`, `Freefall.eventTag`).
 
-## First build
+## What that one command runs
+
+`sh fork/install.sh` does exactly this, and stops at the first failure with one
+sentence saying what to do about it:
 
 ```sh
-git clone https://github.com/OmarFoodhub/sayless
-cd sayless
-git remote add upstream https://github.com/walidboulanouar/freefall 2>/dev/null || git remote set-url upstream https://github.com/walidboulanouar/freefall
 sh fork/rename-strings.sh   # what a person reads becomes SayLess
 make app                    # their build, unchanged
-sh fork/rebrand.sh          # name, icon, bundle id, re-sign
+sh fork/rebrand.sh          # name, icon, bundle id, Dock icon, stable signature
 sh fork/defaults.sh         # your provider
-sh fork/verify.sh           # proves it runs
+sh fork/verify.sh           # the app's own self-test
 open "app/build/SayLess.app"
 ```
 
-`make app` needs the Command Line Tools (`xcode-select --install`) and Python
-3.11 or newer. It writes its Python brain into `.venv/` inside the folder and a
-pointer to it in `~/Library/Application Support/Freefall/brain.json`.
+Run them by hand only when you want to see each step. `make app` needs the
+Command Line Tools (`xcode-select --install`) and Python 3.11 or newer; it
+writes its Python brain into `.venv/` inside the folder and a pointer to it in
+`~/Library/Application Support/Freefall/brain.json`. For keeping up with their
+releases afterwards, `sh fork/update.sh` does the same sequence around a merge.
 
 ## Running on a local model
 
@@ -79,6 +94,8 @@ is at most that one line in `update.py`: take their version and put
 
 ## The files
 
+- `install.sh` - the one command from a clean clone: checks, renames, builds,
+  signs, self-tests and opens the app. Safe to run again.
 - `branding.env` - the name, bundle id, monogram and default provider. One place.
 - `rebrand.sh` - turns `app/build/Freefall.app` into your copy. Works on the
   built bundle, so it never edits upstream files. It also clears `LSUIElement`
