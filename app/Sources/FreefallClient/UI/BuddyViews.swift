@@ -26,11 +26,13 @@ struct BuddyGlyph: View {
     var body: some View {
         Group {
             switch state {
-            case .paused, .waiting:
+            case .paused:
                 HStack(spacing: 2.2) {
                     RoundedRectangle(cornerRadius: 0.8).frame(width: 2.2, height: 7)
                     RoundedRectangle(cornerRadius: 0.8).frame(width: 2.2, height: 7)
                 }
+            case .waiting:
+                SayLessWaitingGlyph()
             case .error:
                 Text("!").font(.system(size: 10, weight: .heavy))
             case .done:
