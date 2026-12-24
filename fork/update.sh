@@ -14,6 +14,7 @@ UPSTREAM=https://github.com/walidboulanouar/freefall
 git remote add upstream "$UPSTREAM" 2>/dev/null || git remote set-url upstream "$UPSTREAM"
 git fetch upstream --tags
 git merge --no-edit "$TARGET"
+sh fork/rename-strings.sh
 make app
 sh fork/rebrand.sh
 sh fork/verify.sh
