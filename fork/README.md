@@ -14,10 +14,14 @@ Only these, and nothing in their code except one line:
 | The update feed | `src/freefall/update.py` line 45, `FEED_REPO` | Otherwise "Check for Updates" would download the official build and install it over yours |
 | Your defaults | `fork/defaults.sh` | Starts on the provider you actually use |
 
-Everything else, including every "Freefall" string inside the app, the menu bar
-labels and the onboarding text, is upstream's and stays as it is. That is what
-keeps their releases merging cleanly. Change the in-app text and every release
-becomes a conflict to settle by hand.
+Everything else is upstream's, untouched in the merge: the text a person reads
+is renamed by `fork/rename-strings.sh` after the merge, in the working tree, so
+their files still arrive clean. A few strings keep the word Freefall on purpose,
+because they name real things rather than the app: the keychain service
+`ai.freefall.app` where his model keys live, `~/Library/Application Support/Freefall`
+and `~/Library/Logs/Freefall`, the `.app` names the updater and installer use,
+the `Freefall.dmg` the two on-device-speech messages mention, and the code
+references (`Freefall.version`, `Freefall.eventTag`).
 
 ## First build
 
@@ -25,6 +29,7 @@ becomes a conflict to settle by hand.
 git clone https://github.com/OmarFoodhub/sayless
 cd sayless
 git remote add upstream https://github.com/walidboulanouar/freefall 2>/dev/null || git remote set-url upstream https://github.com/walidboulanouar/freefall
+sh fork/rename-strings.sh   # what a person reads becomes SayLess
 make app                    # their build, unchanged
 sh fork/rebrand.sh          # name, icon, bundle id, re-sign
 sh fork/defaults.sh         # your provider
@@ -52,6 +57,10 @@ that one line in `update.py`: take their version and put `FEED_REPO` back.
 - `branding.env` - the name, bundle id, monogram and default provider. One place.
 - `rebrand.sh` - turns `app/build/Freefall.app` into your copy. Works on the
   built bundle, so it never edits upstream files.
+- `rename-strings.sh` and `rename-strings.tsv` - the text rebrand. The script
+  turns every `Freefall` a person reads into `SayLess` in the Swift sources and
+  in the app's plist; the tsv lists what must not change and why. Safe to run
+  again, and it reports anything it could not rename after a merge.
 - `icon/app-icon-1024.png` - the app icon, used as is: `rebrand.sh` cuts every
   size macOS wants out of it with `sips` and `iconutil`.
 - `make_icon.swift` - fallback icon, drawn from the monogram in `branding.env`,
