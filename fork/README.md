@@ -86,7 +86,9 @@ is at most that one line in `update.py`: take their version and put
   to `.regular` for the same reason. The menu-bar icon stays either way, and
   clicking the Dock icon opens the command box. It also removes the stock
   `Freefall.app` from `app/build` once the copy is made, so there is only one
-  app there to open.
+  app there to open. It signs with the same local identity `make app` used, so
+  the Screen Recording and Accessibility grants survive rebuilds; ad-hoc only
+  when that identity is not on the Mac, and it says which it did.
 - `rename-strings.sh` and `rename-strings.tsv` - the text rebrand. The script
   turns every `Freefall` a person reads into `SayLess`: the Swift sources and
   tests, the app's plist, the Python brain's messages and docstrings, the docs,
