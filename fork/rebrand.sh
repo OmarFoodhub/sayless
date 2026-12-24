@@ -55,5 +55,11 @@ codesign --force --options runtime \
 codesign --verify --strict "$DST"
 plutil -lint "$PLIST" >/dev/null
 
+# 5. Leave one app in app/build. The stock Freefall.app is a different app (its
+#    own bundle id, its own settings, not onboarded), and opening it by mistake
+#    looks like the rebrand did nothing. Safe to run again: rm -rf on a path
+#    that is already gone is a no-op.
+rm -rf "$SRC"
+
 echo "==> $DST"
-echo "    open \"$DST\""
+echo "    open \"$DST\"    # this one: SayLess.app. The stock Freefall.app is gone."
