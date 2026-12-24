@@ -20,6 +20,31 @@ public struct DropShape: Shape {
     }
 }
 
+/// Inner glyph: pause bars, check or "!".
+struct BuddyGlyph: View {
+    let state: BuddyState
+    var body: some View {
+        Group {
+            switch state {
+            case .paused, .waiting:
+                HStack(spacing: 2.2) {
+                    RoundedRectangle(cornerRadius: 0.8).frame(width: 2.2, height: 7)
+                    RoundedRectangle(cornerRadius: 0.8).frame(width: 2.2, height: 7)
+                }
+            case .error:
+                Text("!").font(.system(size: 10, weight: .heavy))
+            case .done:
+                Image(systemName: "checkmark").font(.system(size: 7.5, weight: .heavy))
+            default:
+                EmptyView()
+            }
+        }
+        .foregroundStyle(.white)
+        .position(x: 16, y: 16)
+        .transition(.scale.combined(with: .opacity))
+    }
+}
+
 /// The companion body with its state effects. 28 x 28, tip at (3, 3).
 public struct BuddyView: View {
     public let state: BuddyState
@@ -70,11 +95,19 @@ public struct BuddyView: View {
                     .opacity(0.5 * (1 - b / 0.6))
                     .position(x: 16, y: 16)
             }
-            // His state icon on his own 48 unit grid. The mascot body is gone: the
-            // icon is the indicator now. The landing cue becomes the target ring
-            // once he chooses between that and a tail on every icon.
-            SayLessStateIcon(state: state, size: 28, micLevel: micLevel, reduceMotion: reduce)
-                .transition(.scale.combined(with: .opacity))
+            // Two stacked fills so state colour crossfades instead of interpolating gradients.
+            DropShape().fill(Theme.Gradient.body(for: .idle)).opacity(state.usesCanopy ? 1 : 0)
+            DropShape().fill(Theme.Gradient.body(for: state)).opacity(state.usesCanopy ? 0 : 1)
+            if state == .thinking {
+                ShimmerBand(time: time).frame(width: 28, height: 28).clipped().mask(DropShape())
+            }
+            Ellipse().fill(.white.opacity(0.35)).frame(width: 9, height: 6)
+                .rotationEffect(.degrees(-45)).position(x: 12.5, y: 12.5)
+            if Theme.Accessibility.increaseContrast {
+                DropShape().stroke(Theme.Palette.ink.opacity(0.6), lineWidth: 2.6)
+            }
+            DropShape().stroke(.white.opacity(0.95), lineWidth: 1.6)
+            BuddyGlyph(state: state)
         }
         .frame(width: 28, height: 28)
         .compositingGroup()
