@@ -23,7 +23,7 @@ becomes a conflict to settle by hand.
 
 ```sh
 git clone https://github.com/OmarFoodhub/sayless
-cd freefall
+cd sayless
 git remote add upstream https://github.com/walidboulanouar/freefall
 make app                    # their build, unchanged
 sh fork/rebrand.sh          # name, icon, bundle id, re-sign
