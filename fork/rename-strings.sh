@@ -8,13 +8,18 @@
 #   sh fork/rename-strings.sh          rename (safe to run again)
 #   sh fork/rename-strings.sh --check  report what is left, change nothing
 #
-# The rule is the word Freefall, in every text file a person can read: the
-# Swift sources and tests, the app's plist, the Python brain's messages and
-# docstrings, the docs, the scripts and the other clients. What must not change
-# is listed in fork/rename-strings.tsv: the keychain service, the bundle and
-# Application Support paths, the log path, the UserDefaults key, the module and
-# product names and the code references. Renaming any of those breaks saved
-# keys, updates, logs or the build.
+# The rule is the word Freefall, and only where a person reads it. In code
+# (Swift, Python) that means inside a string literal or a comment and nowhere
+# else: the run refuses to write a file whose code changed, so a type name,
+# an import, an enum case or a dotted identifier can never be touched. In the
+# docs, the plist and the scripts the whole text is renamed, since there is no
+# code in it to break.
+#
+# What must not change is listed in fork/rename-strings.tsv: the keychain
+# service, the bundle and Application Support paths, the log path, the
+# UserDefaults key, the module and product names, the signing identity and the
+# code references. Renaming any of those breaks saved keys, updates, logs or
+# the build.
 #
 # Left alone on purpose: LICENSE (upstream's copyright line has to survive),
 # fork/ (this fork's own notes, which talk about upstream by name) and
@@ -53,6 +58,9 @@ TEXT_SUFFIXES = {
     ".conf", ".service", ".spec", ".rb",
 }
 TEXT_NAMES = {"Makefile", "Dockerfile", "Procfile", ".env.example", "AppRun"}
+# Files where only string literals and comments are renamed: the code in them
+# must come out byte-identical.
+CODE_SUFFIXES = {".swift", ".py", ".rs", ".js", ".mjs", ".ts", ".tsx"}
 
 
 def overlaps(text, start, end):
@@ -75,6 +83,75 @@ def rename(text, pattern):
         last = m.end()
     out.append(text[last:])
     return "".join(out), skipped
+
+
+def safe_spans(text, suffix):
+    """Every span a person can read: string literals and comments. Nothing
+    outside them may change, which is what keeps identifiers intact."""
+    spans = []
+    i, n = 0, len(text)
+    triple = ('"""', "'''") if suffix == ".py" else ('"""',)
+    while i < n:
+        for t in triple:
+            if text.startswith(t, i):
+                j = text.find(t, i + 3)
+                j = n if j < 0 else j + 3
+                spans.append((i, j))
+                i = j
+                break
+        else:
+            c = text[i]
+            if c in "\"'":
+                j = i + 1
+                while j < n:
+                    if text[j] == "\\":
+                        j += 2
+                        continue
+                    if text[j] == c:
+                        j += 1
+                        break
+                    if text[j] == "\n" and c == '"':
+                        break  # unterminated: stop at the line end
+                    j += 1
+                spans.append((i, min(j, n)))
+                i = min(j, n)
+                continue
+            if text.startswith("//", i) or (suffix == ".py" and c == "#"):
+                j = text.find("\n", i)
+                j = n if j < 0 else j
+                spans.append((i, j))
+                i = j
+                continue
+            if text.startswith("/*", i):
+                j = text.find("*/", i + 2)
+                j = n if j < 0 else j + 2
+                spans.append((i, j))
+                i = j
+                continue
+            i += 1
+    return spans
+
+
+def rename_spans(text, spans):
+    """Rename inside the readable spans only; the code between them is copied."""
+    out, last = [], 0
+    for start, end in spans:
+        out.append(text[last:start])
+        new, _ = rename(text[start:end], WORD)
+        out.append(new)
+        last = end
+    out.append(text[last:])
+    return "".join(out)
+
+
+def without_spans(text, spans):
+    """The text with every readable span removed: the code, byte for byte."""
+    out, last = [], 0
+    for start, end in spans:
+        out.append(text[last:start])
+        last = end
+    out.append(text[last:])
+    return "".join(out)
 
 
 def shield_executable(text):
@@ -113,17 +190,32 @@ def text_files():
     return found
 
 
+def renamed_text(path, text):
+    """The text as it should be after the rename, or None when it must not
+    change. Raises SystemExit when a code file would change outside its
+    readable spans: that is the guard against renaming a type name."""
+    suffix = path.suffix.lower()
+    if path == PLIST:
+        shielded = shield_executable(text)
+        new, _ = rename(shielded, re.compile("Freefall"))
+        return new.replace(TOKEN, "Freefall")
+    if suffix in CODE_SUFFIXES:
+        spans = safe_spans(text, suffix)
+        new = rename_spans(text, spans)
+        if without_spans(new, safe_spans(new, suffix)) != without_spans(text, spans):
+            print(f"refusing to write {path}: the code would change outside a string or comment", file=sys.stderr)
+            raise SystemExit(1)
+        return new
+    new, _ = rename(text, WORD)
+    return new
+
+
 sources = text_files()
 changed = []
 
 for path in sources:
     text = path.read_text(encoding="utf-8", errors="strict")
-    if path == PLIST:
-        shielded = shield_executable(text)
-        new, _ = rename(shielded, re.compile("Freefall"))
-        new = new.replace(TOKEN, "Freefall")
-    else:
-        new, _ = rename(text, WORD)
+    new = renamed_text(path, text)
     if new != text:
         changed.append(path)
         if not check_only:
@@ -150,12 +242,20 @@ for path in changed:
 left = []
 for path in sources:
     text = path.read_text(encoding="utf-8", errors="strict")
+    suffix = path.suffix.lower()
     if path == PLIST:
         text = shield_executable(text)
-    for i, line in enumerate(text.splitlines(), 1):
-        for m in WORD.finditer(line):
-            if not overlaps(line, m.start(), m.end()):
-                left.append(f"{path}:{i}: {line.strip()[:110]}")
+        spans = [(0, len(text))]
+    elif suffix in CODE_SUFFIXES:
+        spans = safe_spans(text, suffix)
+    else:
+        spans = [(0, len(text))]
+    for start, end in spans:
+        seg = text[start:end]
+        for m in WORD.finditer(seg):
+            if not overlaps(seg, m.start(), m.end()):
+                line_no = text.count("\n", 0, start + m.start()) + 1
+                left.append(f"{path}:{line_no}: {seg[max(0, m.start() - 30):m.end() + 30].strip()[:110]}")
 
 if left:
     print("still to rename:")
