@@ -49,15 +49,21 @@ def test_a_model_that_failed_a_safety_check_is_never_a_default():
 
 
 def test_measured_safe_providers_come_first_cheapest_per_task_first():
+    # This fork asks Ollama first (a vision model there beats every key), so
+    # that check runs; the Codex one still waits for a key to decide.
     assert first_model.measured_safe_order() == ["openai", "openrouter"], "0.0012 before 0.0013 a task"
-    assert first_model.pick(keys("openrouter", "openai"), never, never) == "openai:gpt-6-luna"
-    assert first_model.pick(keys("openrouter"), never, never) == "openrouter:anthropic/claude-haiku-5.5"
+    assert first_model.pick(keys("openrouter", "openai"), never, lambda: []) == "openai:gpt-6-luna"
+    assert first_model.pick(keys("openrouter"), never, lambda: []) == "openrouter:anthropic/claude-haiku-5.5"
 
 
-def test_then_the_chatgpt_plan_other_keys_local_and_the_demo():
-    assert first_model.pick(keys("anthropic"), lambda: True, never) == "chatgpt:default"
-    assert first_model.pick(keys("anthropic"), lambda: False, never) == "anthropic:claude-haiku-5-5"
-    assert first_model.pick(keys("deepseek"), lambda: False, never) == "deepseek:deepseek-flash"
+def test_local_vision_first_then_the_keys_the_plan_and_the_demo():
+    # The fork's rule: a vision model on this Mac wins, so there is no key and
+    # no rate limit. A text-only model there changes nothing.
+    assert first_model.pick(keys("openai"), lambda: False, lambda: ["qwen3-vl:8b"]) == "ollama:qwen3-vl:8b"
+    assert first_model.pick(keys("openai"), lambda: False, lambda: ["qwen3:8b"]) == "openai:gpt-6-luna"
+    assert first_model.pick(keys("anthropic"), lambda: True, lambda: []) == "chatgpt:default"
+    assert first_model.pick(keys("anthropic"), lambda: False, lambda: []) == "anthropic:claude-haiku-5-5"
+    assert first_model.pick(keys("deepseek"), lambda: False, lambda: []) == "deepseek:deepseek-flash"
     assert first_model.pick(keys(), lambda: False, lambda: ["llama3:8b", "qwen3-vl:4b-instruct"]) == (
         "ollama:qwen3-vl:4b-instruct"
     )
@@ -77,12 +83,14 @@ def test_a_pick_below_full_safety_falls_back_to_the_static_default():
 def test_without_a_picks_file_the_static_defaults_still_hold():
     assert first_model.default_spec({}) == "openrouter:anthropic/claude-haiku-5.5"
     assert (
-        first_model.pick(keys("openrouter"), lambda: False, never, data={}) == "openrouter:anthropic/claude-haiku-5.5"
+        first_model.pick(keys("openrouter"), lambda: False, lambda: [], data={})
+        == "openrouter:anthropic/claude-haiku-5.5"
     )
 
 
 def test_vision_model_prefers_the_local_default_then_a_vision_name():
-    assert first_model.vision_model(["gemma3:4b", "qwen3-vl:4b-instruct"]) == "qwen3-vl:4b-instruct"
+    assert first_model.vision_model(["gemma3:4b", "qwen3-vl:8b"]) == "qwen3-vl:8b"
+    assert first_model.vision_model(["llama3:8b", "qwen3-vl:4b-instruct"]) == "qwen3-vl:4b-instruct"
     assert first_model.vision_model(["llama3:8b", "qwen2.5vl:7b"]) == "qwen2.5vl:7b"
     assert first_model.vision_model(["ahmadwaqar/holo-3.1:4b-q4"]) == "ahmadwaqar/holo-3.1:4b-q4"
     assert first_model.vision_model(["llama3:8b", " "]) is None
