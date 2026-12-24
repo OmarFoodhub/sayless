@@ -16,8 +16,21 @@ PLIST="$DST/Contents/Info.plist"
 rm -rf "$DST"
 cp -R "$SRC" "$DST"
 
-# 1. The icon. Drawn fresh from the monogram, so the fork carries no binary asset.
-swift fork/make_icon.swift "$DST/Contents/Resources/AppIcon.icns" "$MONOGRAM"
+# 1. The icon: the committed art if it is there, otherwise drawn from the monogram.
+ICON_PNG="fork/icon/app-icon-1024.png"
+ICNS="$DST/Contents/Resources/AppIcon.icns"
+if [ -f "$ICON_PNG" ]; then
+  ICONSET="$(mktemp -d)/AppIcon.iconset"
+  mkdir -p "$ICONSET"
+  for pt in 16 32 128 256 512; do
+    sips -z "$pt" "$pt" "$ICON_PNG" --out "$ICONSET/icon_${pt}x${pt}.png" >/dev/null
+    sips -z "$((pt * 2))" "$((pt * 2))" "$ICON_PNG" --out "$ICONSET/icon_${pt}x${pt}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET" -o "$ICNS"
+  rm -rf "$(dirname "$ICONSET")"
+else
+  swift fork/make_icon.swift "$ICNS" "$MONOGRAM"
+fi
 
 # 2. The name and the bundle id. The id has to differ from the official app:
 #    that is what gives this copy its own settings and its own permission
