@@ -48,10 +48,40 @@ mv "$DST/Contents/MacOS/Freefall" "$DST/Contents/MacOS/$APP_NAME"
   || /usr/libexec/PlistBuddy -c "Add :LSUIElement bool false" "$PLIST"
 
 # 4. Re-sign. Editing the bundle invalidates the build's signature and macOS
-#    will refuse to launch it. Ad-hoc is enough for a copy you build yourself.
-codesign --force --options runtime \
-  --entitlements app/Resources/Freefall.entitlements \
-  --sign - "$DST"
+#    refuses to launch it. Sign with the same stable local identity `make app`
+#    used: macOS ties Screen Recording, Accessibility and Microphone to the
+#    signature, and an ad-hoc signature is different on every build, so the
+#    switches in System Settings stay on while the app behaves as if they were
+#    off. Ad-hoc only when that identity is not on this Mac.
+LOCAL_KC="$HOME/Library/Keychains/freefall-signing.keychain-db"
+keychains() { security list-keychains -d user | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]*$//'; }
+set_keychains() {
+  set --
+  while IFS= read -r kc; do
+    [ -n "$kc" ] && set -- "$@" "$kc"
+  done
+  security list-keychains -d user -s "$@"
+}
+SIGNED=""
+if [ -f "$LOCAL_KC" ]; then
+  ID="$(scripts/local-identity.sh 2>/dev/null || true)"
+fi
+if [ -n "${ID:-}" ]; then
+  # codesign only finds identities on the keychain search list: add the signing
+  # keychain while this runs, and put the user's list back on exit.
+  OLD_KCS="$(keychains)"
+  trap 'printf "%s\n" "$OLD_KCS" | set_keychains' EXIT
+  printf '%s\n%s\n' "$OLD_KCS" "$LOCAL_KC" | set_keychains
+  codesign --keychain "$LOCAL_KC" --force --options runtime --timestamp=none \
+    --entitlements app/Resources/Freefall.entitlements \
+    --sign "$ID" "$DST"
+  SIGNED="signed with the local identity \"Freefall Local Signing\": Screen Recording and Accessibility survive rebuilds"
+else
+  codesign --force --options runtime \
+    --entitlements app/Resources/Freefall.entitlements \
+    --sign - "$DST"
+  SIGNED="ad-hoc signed: no local identity on this Mac, so macOS will ask for Screen Recording and Accessibility again after every rebuild"
+fi
 codesign --verify --strict "$DST"
 plutil -lint "$PLIST" >/dev/null
 
@@ -62,4 +92,5 @@ plutil -lint "$PLIST" >/dev/null
 rm -rf "$SRC"
 
 echo "==> $DST"
+echo "    $SIGNED"
 echo "    open \"$DST\"    # this one: SayLess.app. The stock Freefall.app is gone."
