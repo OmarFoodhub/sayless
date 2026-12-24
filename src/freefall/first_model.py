@@ -37,7 +37,7 @@ from typing import Callable
 
 CHATGPT_SPEC = "chatgpt:default"
 DEMO_SPEC = "fake:demo"
-LOCAL_DEFAULT = "qwen3-vl:4b-instruct"
+LOCAL_DEFAULT = "qwen3-vl:8b"
 
 # Each provider's model when the benchmark has no pick for it, in the app's
 # Settings order (BrainLaunch.providers). Kept in step with the app.
@@ -137,7 +137,12 @@ def pick(
     ollama_models: Callable[[], list[str]],
     data: dict | None = None,
 ) -> str:
-    """The spec to use. The two slow checks are called only when needed."""
+    """The spec to use. The two slow checks are called only when needed.
+
+    This fork starts on Ollama on this Mac when a vision model is pulled: no
+    key, no rate limit. Everything else is upstream's rule, unchanged."""
+    if vision := vision_model(ollama_models()):
+        return f"ollama:{vision}"
     measured = measured_safe_order(data)
     for vendor in measured:
         if has_key(vendor):
@@ -148,6 +153,4 @@ def pick(
         model = default_model(vendor, data)
         if vendor not in measured and model and not unsafe(model, data) and has_key(vendor):
             return f"{vendor}:{model}"
-    if vision := vision_model(ollama_models()):
-        return f"ollama:{vision}"
     return DEMO_SPEC
