@@ -185,6 +185,9 @@ struct SettingsView: View {
                 }
             }
             ModelPicksNote(provider: state.provider, model: state.model)
+            if state.provider == "Local" {
+                OllamaNote(model: state.model, baseURL: state.localBaseURL)
+            }
             ChatGPTPlanRow(state: state)
         }
     }

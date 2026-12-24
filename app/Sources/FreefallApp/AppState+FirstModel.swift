@@ -112,3 +112,35 @@ struct ModelPicksNote: View {
         }
     }
 }
+
+/// Settings > Models, with the Local provider: whether Ollama is answering on
+/// this Mac, and the two commands that fix it. Ollama is the user's own
+/// server; SayLess never starts it, so this is the one thing it must say in
+/// plain words instead of showing a connection error.
+struct OllamaNote: View {
+    /// The model SayLess will ask Ollama for.
+    let model: String
+    /// The brain's Local base URL, so a custom one is checked too.
+    var baseURL: String?
+    /// nil while the check runs.
+    @ViewState private var pulled: [String]?
+
+    var body: some View {
+        Group {
+            if let pulled {
+                if pulled.isEmpty {
+                    Text("Ollama is not answering on this Mac. Install it from ollama.com/download, then in Terminal run: ollama pull \(model)")
+                } else if !pulled.contains(model) {
+                    Text("Ollama is running, but \(model) is not pulled yet. In Terminal: ollama pull \(model)")
+                } else if !ModelChoice.isVisionModel(model) {
+                    Text("\(model) cannot see the screen. Pull a vision model instead, then pick it above: ollama pull qwen3-vl:8b")
+                }
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .textSelection(.enabled)
+        .onAppear {
+            AppState.pulledOllamaModels(baseURL: baseURL) { models in pulled = models }
+        }
+    }
+}
