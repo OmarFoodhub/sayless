@@ -228,7 +228,7 @@ public final class Executor {
 
     // MARK: - Target resolution
 
-    public func targetPID(at point: CGPoint?) -> pid_t? {
+    public func targetPID(at point: CGPoint?, waiting: Bool = true) -> pid_t? {
         if let name = targetApp {
             return Apps.find(name)?.processIdentifier
         }
@@ -236,7 +236,14 @@ public final class Executor {
         if let path = launchingPath {
             // A Background `open` of an app still launching: its keys wait for
             // it, and never go to the app used before or the one in front.
-            guard let pid = waitRunning(path) else { return nil }
+            // A caller that only reports state (`waiting: false`) never sleeps
+            // here: the wait runs on the main thread, and a launch that never
+            // appears would stall every report. It hears "no target yet".
+            guard waiting else { return nil }
+            guard let pid = waitRunning(path) else {
+                launchingPath = nil  // a launch that did not appear must not be waited for again
+                return nil
+            }
             launchingPath = nil
             lastPID = pid
             return pid
