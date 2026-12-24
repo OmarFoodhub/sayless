@@ -1,0 +1,14 @@
+# Everything here keeps the word Freefall. A line is a pattern the rename skips
+# when it overlaps a match, and the reason. "re:" makes it a regular expression.
+ai.freefall.app	the keychain service: his saved model keys live under it
+re:Freefall\.[a-z]	code references: Freefall.eventTag, Freefall.version, Freefall.app, Freefall.dmg
+Freefall-previous.app	update staging path next to the running app
+.Freefall-update.app	update staging path next to the running app
+Freefall-macOS.dmg	the release asset name, used in fixtures
+Contents/MacOS/Freefall	the binary inside the bundle, used in fixtures
+"CFBundleExecutable": "Freefall"	the fixture plist's executable name
+Freefall/readiness.json	file inside Application Support
+Logs/Freefall	brain.log lives there
+Support/Freefall	the brain pointer and history live there
+Freefall: %@	the NSLog prefix, so console logs stay greppable
+seeFreefall	the UserDefaults key behind "Let the model see Freefall"
